@@ -1,19 +1,18 @@
 # Requirements and acceptance
 
-## What this project will be
+## What this project is
 
-A simple calculator. The calculator behavior and interface will be added in a later change, on top of the quality gates in this repository.
+A simple calculator in the browser: addition, subtraction, multiplication, and division, including decimals. Dividing by zero does not crash. It shows a clear error, and the next entry can continue.
 
-## This change
-
-This pull request is gates-only. The calculator itself comes later.
+Core calculation logic lives in `src/calc/engine.ts` and is covered by automated tests.
 
 ## How we know this work is done
 
-- `npm run check` passes locally. That command runs lint, typecheck, and automated tests.
-- `.github/workflows/ci.yml` runs the same `npm run check` command on pull requests and on `main`.
+- The four operations, decimal handling (including `0.1 + 0.2 = 0.3`), and safe division by zero are implemented and tested.
+- `npm run check` passes locally. That command runs lint (ESLint), typecheck (`tsc --noEmit`), and tests (Vitest).
+- `.github/workflows/ci.yml` runs the same `npm run check` command on pull requests and on `main`. The check is named "lint, typecheck, and test".
 - The pull request checks for that workflow are green.
-- The install and check commands in the README match the scripts in `package.json`.
+- The calculator UI is usable on a laptop and on a phone.
+- GitHub Pages is configured to publish the built site to https://leolitao.github.io/simple-calculator/.
+- The install, check, and Pages instructions in the README match the scripts and workflow in the repository.
 - Pull requests stay unmerged unless CI is green. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Calculator acceptance will be written with the later calculator change. This change is complete when the gates above pass.
