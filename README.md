@@ -47,7 +47,7 @@ The arithmetic and the calculator state machine live in `src/calc/engine.ts`. Te
 
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds the site and deploys it from `main`. The intended site URL is https://leolitao.github.io/simple-calculator/.
 
-After merge, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. If the Pages workflow on `main` failed because Pages was not enabled yet, re-run the Pages workflow from the Actions tab.
+Before committing to GitHub Pages, first confirm repository visibility and the GitHub plan, because GitHub Free private repositories cannot use branch protection or Pages. Then set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. If a main Pages deploy already failed because Pages was not enabled yet, re-run that workflow from the Actions tab.
 
 To preview the production build locally:
 
@@ -60,4 +60,4 @@ npm run preview
 
 ## Pull requests
 
-Do not merge a pull request unless CI is green. Continuous integration runs `npm run check` on pull requests and on `main`. Details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Do not merge a pull request unless CI is green. Continuous integration runs `npm run check` (lint, typecheck, test, and build) on pull requests and on `main`. A required check name must match the CI job name exactly (currently "lint, typecheck, and test"). Details are in [CONTRIBUTING.md](CONTRIBUTING.md).
