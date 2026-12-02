@@ -88,6 +88,7 @@ jobs:
 
   build:
     name: build site
+    needs: prerequisites
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -114,7 +115,7 @@ jobs:
   deploy:
     name: deploy GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [prerequisites, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write

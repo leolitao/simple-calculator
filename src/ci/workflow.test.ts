@@ -1,10 +1,12 @@
 import packageJsonText from '../../package.json?raw'
 import ciWorkflow from '../../.github/workflows/ci.yml?raw'
+import pagesWorkflow from '../../.github/workflows/pages.yml?raw'
 import { describe, expect, it } from 'vitest'
 
 type WorkflowJob = {
   id: string
   name: string
+  needs: string[]
   runScripts: string[]
 }
 
@@ -19,7 +21,20 @@ function unquote(value: string): string {
   return trimmed
 }
 
-/** Reads job ids, job names, and `run` scripts from a GitHub Actions workflow. */
+function parseNeeds(value: string): string[] {
+  const trimmed = value.trim()
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    const inner = trimmed.slice(1, -1).trim()
+    if (inner === '') return []
+    return inner
+      .split(',')
+      .map((item) => unquote(item))
+      .filter((item) => item !== '')
+  }
+  return [unquote(trimmed)]
+}
+
+/** Reads job ids, names, `needs`, and `run` scripts from a GitHub Actions workflow. */
 function workflowJobs(yaml: string): WorkflowJob[] {
   const lines = yaml.split(/\r?\n/)
   const jobsStart = lines.findIndex((line) => /^jobs:\s*$/.test(line))
@@ -30,6 +45,7 @@ function workflowJobs(yaml: string): WorkflowJob[] {
   const jobs: WorkflowJob[] = []
   let current: WorkflowJob | null = null
   let jobNamed = false
+  let readingNeeds = false
   let runBlockIndent: number | null = null
 
   for (const line of lines.slice(jobsStart + 1)) {
@@ -38,8 +54,14 @@ function workflowJobs(yaml: string): WorkflowJob[] {
     const jobHeader = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line)
     if (jobHeader) {
       runBlockIndent = null
+      readingNeeds = false
       jobNamed = false
-      current = { id: jobHeader[1], name: jobHeader[1], runScripts: [] }
+      current = {
+        id: jobHeader[1],
+        name: jobHeader[1],
+        needs: [],
+        runScripts: [],
+      }
       jobs.push(current)
       continue
     }
@@ -56,6 +78,32 @@ function workflowJobs(yaml: string): WorkflowJob[] {
         continue
       }
       runBlockIndent = null
+    }
+
+    if (readingNeeds) {
+      const item = /^ {6}-\s+(.*?)\s*$/.exec(line)
+      if (item) {
+        current.needs.push(unquote(item[1]))
+        continue
+      }
+      readingNeeds = false
+    }
+
+    const needsField = /^ {4}needs:\s*(.*?)\s*$/.exec(line)
+    if (needsField) {
+      const value = needsField[1]
+      if (
+        value === '' ||
+        value === '|' ||
+        value === '|-' ||
+        value === '>' ||
+        value === '>-'
+      ) {
+        readingNeeds = true
+      } else {
+        current.needs = parseNeeds(value)
+      }
+      continue
     }
 
     const nameField = /^ {4}name:\s*(.*?)\s*$/.exec(line)
@@ -96,5 +144,25 @@ describe('repository checks', () => {
   it('names the CI job exactly "lint, typecheck, and test"', () => {
     const jobs = workflowJobs(ciWorkflow)
     expect(jobs.map((job) => job.name)).toContain('lint, typecheck, and test')
+  })
+})
+
+describe('pages workflow dependencies', () => {
+  it('runs build site after the pages prerequisites job', () => {
+    const jobs = workflowJobs(pagesWorkflow)
+    const prerequisites = jobs.find((job) => job.id === 'prerequisites')
+    const build = jobs.find((job) => job.id === 'build')
+
+    expect(prerequisites?.name).toBe('pages prerequisites')
+    expect(build?.name).toBe('build site')
+    expect(build?.needs).toEqual(['prerequisites'])
+  })
+
+  it('runs deploy after prerequisites and build', () => {
+    const jobs = workflowJobs(pagesWorkflow)
+    const deploy = jobs.find((job) => job.id === 'deploy')
+
+    expect(deploy?.name).toBe('deploy GitHub Pages')
+    expect(deploy?.needs).toEqual(['prerequisites', 'build'])
   })
 })
