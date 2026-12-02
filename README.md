@@ -26,7 +26,7 @@ Keyboard: digits, `.`, `+`, `-`, `*`, `/`, Enter or `=` for equals, Backspace to
 
 ## Checks
 
-Run lint, typecheck, and tests with one command:
+Run lint, typecheck, tests, and the production build with one command:
 
 ```bash
 npm run check
@@ -39,14 +39,15 @@ That command wraps:
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest |
+| `npm run build` | Vite production build |
 
 The arithmetic and the calculator state machine live in `src/calc/engine.ts`. Tests for the four operations, decimals, and division by zero are in `src/calc/engine.test.ts`.
 
 ## GitHub Pages
 
-The site is published from `main` by [`.github/workflows/pages.yml`](.github/workflows/pages.yml). After that workflow deploys, open the calculator at:
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds the site and deploys it from `main`. The intended site URL is https://leolitao.github.io/simple-calculator/.
 
-https://leolitao.github.io/simple-calculator/
+After merge, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. If the Pages workflow on `main` failed because Pages was not enabled yet, re-run the Pages workflow from the Actions tab.
 
 To preview the production build locally:
 
