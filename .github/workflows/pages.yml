@@ -17,6 +17,75 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  prerequisites:
+    name: pages prerequisites
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Verify repository visibility and Pages source
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          github_api() {
+            local path="$1"
+            local body_file="$2"
+            curl --silent --show-error --location \
+              --output "${body_file}" \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${GITHUB_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2026-03-10" \
+              "${GITHUB_API_URL}/repos/${REPO}${path}"
+          }
+
+          fail_pages() {
+            echo "$1"
+            echo "Settings → Pages → Build and deployment → Source = GitHub Actions"
+            echo "If a main Pages deploy already failed because Pages was not enabled yet, re-run that workflow from the Actions tab."
+            exit 1
+          }
+
+          repo_json="$(mktemp)"
+          repo_code="$(github_api "" "${repo_json}")"
+          if [[ "${repo_code}" != "200" ]]; then
+            echo "GitHub API request for repository visibility failed with HTTP ${repo_code}."
+            cat "${repo_json}"
+            exit 1
+          fi
+
+          private="$(jq -r '.private' "${repo_json}")"
+          if [[ "${private}" == "true" ]]; then
+            echo "This repository is private. A free GitHub account must first confirm visibility or the plan, because private repos cannot use branch protection or GitHub Pages on the free plan."
+            exit 1
+          fi
+          if [[ "${private}" != "false" ]]; then
+            echo "GitHub API did not return a boolean repository visibility (private=${private})."
+            exit 1
+          fi
+
+          pages_json="$(mktemp)"
+          pages_code="$(github_api "/pages" "${pages_json}")"
+          if [[ "${pages_code}" == "404" ]]; then
+            fail_pages "GitHub Pages is not enabled."
+          fi
+          if [[ "${pages_code}" != "200" ]]; then
+            echo "GitHub API request for Pages settings failed with HTTP ${pages_code}."
+            cat "${pages_json}"
+            exit 1
+          fi
+
+          build_type="$(jq -r '.build_type // empty' "${pages_json}")"
+          if [[ "${build_type}" != "workflow" ]]; then
+            fail_pages "GitHub Pages Source is not GitHub Actions (build_type=${build_type:-unset})."
+          fi
+
+          echo "Repository is public. GitHub Pages is enabled and Source is GitHub Actions."
+
   build:
     name: build site
     runs-on: ubuntu-latest

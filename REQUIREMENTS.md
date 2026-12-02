@@ -9,8 +9,9 @@ Core calculation logic lives in `src/calc/engine.ts` and is covered by automated
 ## How we know this work is done
 
 - The four operations, decimal handling (including `0.1 + 0.2 = 0.3`), and safe division by zero are implemented and tested.
-- `npm run check` passes locally. That command runs lint (ESLint), typecheck (`tsc --noEmit`), and tests (Vitest).
-- `.github/workflows/ci.yml` runs the same `npm run check` command on pull requests and on `main`. The check is named "lint, typecheck, and test".
+- `npm run check` passes locally. That command includes lint, typecheck, test, and build.
+- `.github/workflows/ci.yml` runs `npm run check` on pull requests and on `main`. A required check name must match the CI job name exactly (currently "lint, typecheck, and test").
+- Before committing to branch-protection gates or GitHub Pages, first confirm repository visibility and the GitHub plan, because GitHub Free private repositories cannot use branch protection or Pages.
 - The pull request checks for that workflow are green.
 - The calculator UI is usable on a laptop and on a phone.
 - GitHub Pages is configured to publish the built site to https://leolitao.github.io/simple-calculator/.
