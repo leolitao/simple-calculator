@@ -7,6 +7,8 @@ type WorkflowJob = {
   id: string
   name: string
   needs: string[]
+  /** Job-level `if`. Empty when the job has no condition and always runs. */
+  if: string
   runScripts: string[]
 }
 
@@ -34,7 +36,7 @@ function parseNeeds(value: string): string[] {
   return [unquote(trimmed)]
 }
 
-/** Reads job ids, names, `needs`, and `run` scripts from a GitHub Actions workflow. */
+/** Reads job ids, names, `needs`, `if`, and `run` scripts from a GitHub Actions workflow. */
 function workflowJobs(yaml: string): WorkflowJob[] {
   const lines = yaml.split(/\r?\n/)
   const jobsStart = lines.findIndex((line) => /^jobs:\s*$/.test(line))
@@ -60,6 +62,7 @@ function workflowJobs(yaml: string): WorkflowJob[] {
         id: jobHeader[1],
         name: jobHeader[1],
         needs: [],
+        if: '',
         runScripts: [],
       }
       jobs.push(current)
@@ -110,6 +113,12 @@ function workflowJobs(yaml: string): WorkflowJob[] {
     if (nameField && !jobNamed) {
       current.name = unquote(nameField[1])
       jobNamed = true
+      continue
+    }
+
+    const ifField = /^ {4}if:\s*(.*?)\s*$/.exec(line)
+    if (ifField) {
+      current.if = unquote(ifField[1])
       continue
     }
 
@@ -164,5 +173,14 @@ describe('pages workflow dependencies', () => {
 
     expect(deploy?.name).toBe('deploy GitHub Pages')
     expect(deploy?.needs).toEqual(['prerequisites', 'build'])
+  })
+
+  it('runs deploy only on a push to main and skips it on pull requests', () => {
+    const jobs = workflowJobs(pagesWorkflow)
+    const deploy = jobs.find((job) => job.id === 'deploy')
+
+    expect(deploy?.if).toBe(
+      "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'",
+    )
   })
 })
